@@ -1,0 +1,30 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_LEFT_RIGHT()
+
+title Telemetry Service - C4 Component Diagram
+
+Container_Boundary(telemetrySvc, "Telemetry Service") {
+  Component(ingestionApi, "Telemetry Ingestion API", "REST/MQTT Consumer", "Принимает поток телеметрии от адаптеров")
+  Component(normalizer, "Telemetry Normalizer", "Domain Component", "Нормализует payload в единый формат")
+  Component(storage, "Telemetry Storage", "Persistence Component", "Сохраняет метрики и индексы")
+  Component(queryApi, "Telemetry Query API", "REST Controller", "Отдаёт телеметрию по дому/устройству/периоду")
+  Component(ruleNotifier, "Rule Trigger Publisher", "Messaging", "Публикует события для automation")
+}
+
+Container_Ext(apiGateway, "API Gateway", "Маршрутизирует запросы клиентов")
+Container_Ext(integrationSvc, "Partner Integration Service", "Поставляет данные устройств")
+Container_Ext(queue, "Event Bus", "Kafka/RabbitMQ")
+ContainerDb_Ext(telemetryDb, "Telemetry DB", "TimescaleDB/PostgreSQL")
+
+Rel(integrationSvc, ingestionApi, "Send telemetry", "REST/MQTT")
+Rel(ingestionApi, normalizer, "Validate and map")
+Rel(normalizer, storage, "Persist datapoint")
+Rel(storage, telemetryDb, "R/W", "SQL")
+Rel(normalizer, ruleNotifier, "Publish TelemetryReceived")
+Rel(ruleNotifier, queue, "Telemetry events", "AMQP/Kafka")
+Rel(apiGateway, queryApi, "GET /telemetry", "REST")
+Rel(queryApi, storage, "Read metrics")
+
+@enduml

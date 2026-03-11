@@ -1,0 +1,32 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_LEFT_RIGHT()
+
+title Device Control Service - C4 Component Diagram
+
+Container_Boundary(controlSvc, "Device Control Service") {
+  Component(controlApi, "Control API", "REST Controller", "Принимает команды управления от API Gateway")
+  Component(commandService, "Command Application Service", "Application Layer", "Валидирует команду и запускает выполнение")
+  Component(stateManager, "Device State Manager", "Domain Service", "Проверяет текущее состояние и инварианты")
+  Component(adapterRouter, "Adapter Router", "Integration Component", "Выбирает нужный адаптер поставщика")
+  Component(commandRepo, "Command Repository", "Persistence", "Сохраняет команды и статус выполнения")
+  Component(eventPublisher, "Domain Event Publisher", "Messaging", "Публикует события CommandRequested/CommandExecuted")
+}
+
+Container_Ext(apiGateway, "API Gateway", "Маршрутизирует внешние запросы")
+Container_Ext(integrationSvc, "Partner Integration Service", "Исполняет команду на устройстве")
+Container_Ext(queue, "Event Bus", "Kafka/RabbitMQ")
+ContainerDb_Ext(controlDb, "Control DB", "PostgreSQL")
+
+Rel(apiGateway, controlApi, "POST /commands", "REST")
+Rel(controlApi, commandService, "Создать команду")
+Rel(commandService, stateManager, "Проверить допустимость")
+Rel(commandService, commandRepo, "Persist command")
+Rel(commandService, adapterRouter, "Dispatch command")
+Rel(adapterRouter, integrationSvc, "Execute device command", "Async/REST")
+Rel(commandService, eventPublisher, "Publish domain event")
+Rel(eventPublisher, queue, "Command events", "Kafka")
+Rel(commandRepo, controlDb, "R/W", "SQL")
+
+@enduml

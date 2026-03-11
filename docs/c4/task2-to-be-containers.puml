@@ -1,0 +1,68 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_LEFT_RIGHT()
+
+title WarmHouse TO-BE - C4 Container Diagram
+
+Person(customer, "Пользователь", "Настраивает модули, управляет устройствами, смотрит телеметрию")
+Person(support, "Поддержка", "Помогает пользователям и диагностирует проблемы")
+System_Ext(partnerCloud, "Платформы партнёрских устройств", "Вендорские API/протоколы")
+System_Ext(devices, "Устройства в доме", "Датчики, реле, камеры, ворота, свет")
+
+System_Boundary(warmhouse, "WarmHouse SaaS") {
+  Container(webApp, "Web/Mobile App", "SPA + Mobile", "Self-service подключение устройств, управление и мониторинг")
+  Container(apiGateway, "API Gateway/BFF", "NGINX", "Единая точка входа, маршрутизация, rate limiting")
+
+  Container(iamSvc, "Identity Service", "Java/Kotlin", "Аутентификация, авторизация, роли")
+  ContainerDb(iamDb, "Identity DB", "PostgreSQL", "Пользователи, роли, токены")
+
+  Container(registrySvc, "Home & Device Registry Service", "Java/Kotlin", "Дома, помещения, устройства, привязки")
+  ContainerDb(registryDb, "Registry DB", "PostgreSQL", "Каталог домов и устройств")
+
+  Container(controlSvc, "Device Control Service", "Java/Kotlin", "Команды устройствам и контроль исполнения")
+  ContainerDb(controlDb, "Control DB", "PostgreSQL", "Команды, статусы, журнал выполнения")
+
+  Container(telemetrySvc, "Telemetry Service", "Java/Kotlin", "Приём и выдача телеметрии")
+  ContainerDb(telemetryDb, "Telemetry DB", "TimescaleDB/PostgreSQL", "Метрики и история показаний")
+
+  Container(automationSvc, "Automation Service", "Java/Kotlin", "Пользовательские сценарии и правила")
+  ContainerDb(automationDb, "Automation DB", "PostgreSQL", "Сценарии, триггеры, действия")
+
+  Container(integrationSvc, "Partner Integration Service", "Java/Kotlin", "Адаптеры протоколов и ACL для вендоров")
+  ContainerDb(integrationDb, "Integration DB", "PostgreSQL", "Маппинги устройств и конфигурация интеграций")
+
+  Container(queue, "Event Bus", "Kafka/RabbitMQ", "Асинхронные события домена и интеграции")
+
+  Container(monolith, "Legacy Monolith", "Go", "Временный контур для поэтапной миграции")
+}
+
+Rel(customer, webApp, "Использует", "HTTPS")
+Rel(support, webApp, "Диагностика и поддержка", "HTTPS")
+Rel(webApp, apiGateway, "REST/WS", "HTTPS")
+
+Rel(apiGateway, iamSvc, "Auth API", "REST")
+Rel(apiGateway, registrySvc, "Registry API", "REST")
+Rel(apiGateway, controlSvc, "Control API", "REST")
+Rel(apiGateway, telemetrySvc, "Telemetry Query API", "REST")
+Rel(apiGateway, automationSvc, "Scenario API", "REST")
+
+Rel(iamSvc, iamDb, "R/W", "SQL")
+Rel(registrySvc, registryDb, "R/W", "SQL")
+Rel(controlSvc, controlDb, "R/W", "SQL")
+Rel(telemetrySvc, telemetryDb, "R/W", "SQL")
+Rel(automationSvc, automationDb, "R/W", "SQL")
+Rel(integrationSvc, integrationDb, "R/W", "SQL")
+
+Rel(registrySvc, queue, "DeviceRegistered events", "Kafka")
+Rel(controlSvc, queue, "CommandRequested/Executed", "Kafka")
+Rel(telemetrySvc, queue, "TelemetryReceived events", "Kafka")
+Rel(automationSvc, queue, "Consumes telemetry and command events", "Kafka")
+Rel(integrationSvc, queue, "Consumes commands, publishes telemetry/status", "Kafka")
+
+Rel(integrationSvc, partnerCloud, "Vendor API", "HTTPS")
+Rel(integrationSvc, devices, "Device protocol", "HTTP")
+Rel(monolith, queue, "Bridge events during migration", "Kafka")
+Rel(apiGateway, monolith, "Legacy endpoints", "REST")
+
+@enduml

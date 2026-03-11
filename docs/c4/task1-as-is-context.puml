@@ -1,0 +1,20 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+LAYOUT_LEFT_RIGHT()
+
+title WarmHouse AS-IS - System Context
+
+Person(user, "Пользователь", "Удалённо управляет отоплением и смотрит температуру")
+Person(specialist, "Специалист по подключению", "Подключает датчики и реле при выезде в дом")
+
+System(monolith, "Тёплый дом (монолит)", "Go-приложение: веб-слой, бизнес-логика, интеграция с устройствами")
+SystemDb(pg, "PostgreSQL", "Пользователи, дома, датчики, история температур")
+System_Ext(sensor, "Датчик температуры и реле отопления", "Устройство в доме пользователя")
+
+Rel(user, monolith, "Управляет отоплением, просматривает температуру", "HTTPS")
+Rel(specialist, monolith, "Регистрирует и настраивает устройство", "Сервисный интерфейс")
+Rel(monolith, sensor, "Запрашивает показания и отправляет команды ON/OFF", "Синхронные запросы")
+Rel(monolith, pg, "Чтение/запись данных", "SQL")
+
+@enduml

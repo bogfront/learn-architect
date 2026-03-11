@@ -1,0 +1,28 @@
+@startuml
+
+title Code-Level Sequence - Telemetry Ingestion and Automation Trigger
+
+autonumber
+participant "Device" as device
+participant "Partner Integration" as integration
+participant "Telemetry Ingestion API" as ingest
+participant "Telemetry Normalizer" as normalizer
+database "Telemetry DB" as telemetryDb
+queue "Event Bus" as bus
+participant "Automation Consumer" as autoConsumer
+participant "Rule Engine" as ruleEngine
+participant "Device Control API" as controlApi
+
+
+device -> integration: telemetry payload
+integration -> ingest: push telemetry
+ingest -> normalizer: validate + normalize
+normalizer -> telemetryDb: insert datapoint
+normalizer -> bus: publish TelemetryReceived
+
+bus -> autoConsumer: TelemetryReceived
+autoConsumer -> ruleEngine: evaluate rules
+ruleEngine -> controlApi: POST /commands (if condition matched)
+controlApi --> ruleEngine: command accepted
+
+@enduml
