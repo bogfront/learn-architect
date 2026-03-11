@@ -18,13 +18,15 @@ import (
 type SensorHandler struct {
 	DB                 *db.DB
 	TemperatureService *services.TemperatureService
+	DeviceControl      *services.DeviceControlService
 }
 
 // NewSensorHandler creates a new SensorHandler
-func NewSensorHandler(db *db.DB, temperatureService *services.TemperatureService) *SensorHandler {
+func NewSensorHandler(db *db.DB, temperatureService *services.TemperatureService, deviceControl *services.DeviceControlService) *SensorHandler {
 	return &SensorHandler{
 		DB:                 db,
 		TemperatureService: temperatureService,
+		DeviceControl:      deviceControl,
 	}
 }
 
@@ -63,6 +65,12 @@ func (h *SensorHandler) GetSensors(c *gin.Context) {
 			} else {
 				log.Printf("Failed to fetch temperature data for sensor %d: %v", sensor.ID, err)
 			}
+
+			if state, err := h.DeviceControl.GetDeviceState(fmt.Sprintf("%d", sensor.ID)); err == nil {
+				sensors[i].Status = state.Status
+			} else {
+				log.Printf("Failed to fetch device state for sensor %d: %v", sensor.ID, err)
+			}
 		}
 	}
 
@@ -94,6 +102,12 @@ func (h *SensorHandler) GetSensorByID(c *gin.Context) {
 			log.Printf("Updated temperature data for sensor %d from external API", sensor.ID)
 		} else {
 			log.Printf("Failed to fetch temperature data for sensor %d: %v", sensor.ID, err)
+		}
+
+		if state, err := h.DeviceControl.GetDeviceState(fmt.Sprintf("%d", sensor.ID)); err == nil {
+			sensor.Status = state.Status
+		} else {
+			log.Printf("Failed to fetch device state for sensor %d: %v", sensor.ID, err)
 		}
 	}
 

@@ -8,53 +8,54 @@
 
 Чтобы составить документ с описанием текущей архитектуры приложения, можно часть информации взять из описания компании и условия задания. Это нормально.
 
-</aside
+</aside>
 
 ### 1. Описание функциональности монолитного приложения
 
 **Управление отоплением:**
 
-- Пользователи могут…
-- Система поддерживает…
-- …
+- Пользователи могут удалённо включать и выключать отопление через веб-интерфейс.
+- Система поддерживает отправку команд на реле отопления в доме пользователя.
+- Подключение нового дома выполняется только через специалиста, self-service отсутствует.
 
 **Мониторинг температуры:**
 
-- Пользователи могут…
-- Система поддерживает…
-- …
+- Пользователи могут просматривать текущую температуру в доме.
+- Система получает данные с датчиков по синхронному запросу из серверного приложения.
+- Данные отображаются в веб-интерфейсе и хранятся в PostgreSQL.
 
 ### 2. Анализ архитектуры монолитного приложения
 
-Перечислите здесь основные особенности текущего приложения: какой язык программирования используется, какая база данных, как организовано взаимодействие между компонентами и так далее.
+- Язык программирования: Go.
+- База данных: PostgreSQL.
+- Архитектура: монолитная. В одном приложении объединены API, бизнес-логика, интеграция с датчиками и доступ к БД.
+- Взаимодействие: синхронное, запросы обрабатываются последовательно.
+- Масштабируемость: ограничена, невозможно независимо масштабировать отдельные бизнес-функции.
+- Развёртывание: обновление требует релиза и перезапуска всего приложения.
 
 ### 3. Определение доменов и границы контекстов
 
-Опишите здесь домены, которые вы выделили.
+Для целевой системы выделены следующие домены и контексты:
+
+- Управление идентификацией и доступом (Identity & Access): учётные записи, роли, авторизация.
+- Управление домами и устройствами (Home & Device Registry): дома, помещения, устройства, статусы подключения.
+- Управление устройствами (Device Control): команды для отопления, света, ворот и других управляемых модулей.
+- Телеметрия (Telemetry): сбор, хранение и предоставление метрик.
+- Сценарии автоматизации (Automation/Scenarios): пользовательские правила и сценарии.
+- Интеграция с партнёрскими устройствами (Partner Integration): адаптеры протоколов и слой для вендоров.
 
 ### **4. Проблемы монолитного решения**
 
-- …
-- …
-- …
+- Сильная связанность модулей: изменение в одной части системы повышает риск регрессии в остальных частях.
+- Отсутствует независимое масштабирование подсистем (например, телеметрии и управления устройствами).
+- Единая точка отказа: деградация монолита влияет сразу на все функции.
+- Релизы рискованные и долгие: для любого изменения нужен деплой всего приложения.
+- Сложно добавлять новые типы устройств и интеграции с партнёрами без роста технического долга.
+- Нет self-service подключения устройств пользователем, что ограничивает масштабирование бизнеса.
 
-Если вы считаете, что текущее решение не вызывает проблем, аргументируйте свою позицию.
+### 5. Визуализация контекста системы — диаграмма С4
 
-### 5. Визуализация контекста системы — диаграмма С4
-
-Добавьте сюда диаграмму контекста в модели C4.
-
-Чтобы добавить ссылку в файл Readme.md, нужно использовать синтаксис Markdown. Это делают так:
-
-```markdown
-[Текст ссылки](URL)
-```
-
-Замените `Текст ссылки` текстом, который хотите использовать для ссылки. Вместо `URL` вставьте адрес, на который должна вести ссылка. Например:
-
-```markdown
-[Посетите Яндекс](https://ya.ru/)
-```
+Диаграмма контекста (C4, AS-IS): [docs/c4/task1-as-is-context.puml](docs/c4/task1-as-is-context.puml)
 
 # Задание 2. Проектирование микросервисной архитектуры
 
@@ -62,29 +63,55 @@
 
 **Диаграмма контейнеров (Containers)**
 
-Добавьте диаграмму.
+- TO-BE контейнерная диаграмма: [docs/c4/task2-to-be-containers.puml](docs/c4/task2-to-be-containers.puml)
 
 **Диаграмма компонентов (Components)**
 
-Добавьте диаграмму для каждого из выделенных микросервисов.
+- Device Control Service: [docs/c4/task2-components-device-control.puml](docs/c4/task2-components-device-control.puml)
+- Telemetry Service: [docs/c4/task2-components-telemetry.puml](docs/c4/task2-components-telemetry.puml)
+- Automation Service: [docs/c4/task2-components-automation.puml](docs/c4/task2-components-automation.puml)
+- Partner Integration Service: [docs/c4/task2-components-partner-integration.puml](docs/c4/task2-components-partner-integration.puml)
 
 **Диаграмма кода (Code)**
 
-Добавьте одну диаграмму или несколько.
+- Поток исполнения команды устройству: [docs/uml/task2-code-command-flow-sequence.puml](docs/uml/task2-code-command-flow-sequence.puml)
+- Поток телеметрии и запуск автоматизации: [docs/uml/task2-code-telemetry-flow-sequence.puml](docs/uml/task2-code-telemetry-flow-sequence.puml)
 
 # Задание 3. Разработка ER-диаграммы
 
-Добавьте сюда ER-диаграмму. Она должна отражать ключевые сущности системы, их атрибуты и тип связей между ними.
+ER-диаграмма: [docs/er/task3-er-diagram.puml](docs/er/task3-er-diagram.puml)
 
 # Задание 4. Создание и документирование API
 
 ### 1. Тип API
 
-Укажите, какой тип API вы будете использовать для взаимодействия микросервисов. Объясните своё решение.
+Используется гибридный подход:
+
+- REST API (OpenAPI) для синхронных операций, где нужен быстрый ответ: получение данных об устройствах, отправка команд, чтение телеметрии, создание сценариев.
+- AsyncAPI для событийного обмена между микросервисами: телеметрия, постановка и завершение команд, срабатывание сценариев.
+
+Объяснение:
+- REST даёт простой и понятный контракт для UI/BFF и внутренних запросов request-response.
+- AsyncAPI разгружает синхронные цепочки, повышает отказоустойчивость и позволяет масштабировать обработку событий независимо.
 
 ### 2. Документация API
 
-Здесь приложите ссылки на документацию API для микросервисов, которые вы спроектировали в первой части проектной работы. Для документирования используйте Swagger/OpenAPI или AsyncAPI.
+Документация REST API (OpenAPI): [docs/api/openapi.yaml](docs/api/openapi.yaml)
+
+Спроектированные REST endpoint'ы (MVP):
+- `GET /v1/houses/{houseId}/devices`
+- `GET /v1/devices/{deviceId}`
+- `POST /v1/devices/{deviceId}/commands`
+- `GET /v1/devices/{deviceId}/telemetry`
+- `POST /v1/scenarios`
+
+Документация событийного API (AsyncAPI): [docs/api/asyncapi.yaml](docs/api/asyncapi.yaml)
+
+Спроектированные события:
+- `telemetry.received`
+- `device.command.requested`
+- `device.command.executed`
+- `scenario.triggered`
 
 # Задание 5. Работа с docker и docker-compose
 
@@ -141,6 +168,16 @@ Locations - название комнаты, sensorId - идентификато
 
 Ревьюер будет проверять точно так же.
 
+Реализация:
+- Сервис `temperature-api` добавлен в [apps/temperature_api/main.go](apps/temperature_api/main.go) с endpoint'ами:
+  - `GET /temperature?location=`
+  - `GET /temperature/{sensorId}`
+- Dockerfile для него: [apps/temperature_api/Dockerfile](apps/temperature_api/Dockerfile)
+- `docker-compose` обновлён: [apps/docker-compose.yml](apps/docker-compose.yml)
+  - добавлен сервис `temperature-api` (внутренний порт `8081`, внешний по умолчанию `8081`);
+  - добавлен и настроен `postgres` с монтированием init-скрипта `./smart_home/init.sql`;
+  - для `app` сохранён внутренний порт `8080` (внешний по умолчанию `8080`).
+
 
 # **Задание 6. Разработка MVP**
 
@@ -152,3 +189,40 @@ Locations - название комнаты, sensorId - идентификато
 2. Обеспечьте взаимодействие между микросервисами и монолитом (при желании с помощью брокера сообщений), чтобы постепенно перенести функциональность из монолита в микросервисы. 
 
 В результате у вас должны быть созданы Dockerfiles и docker-compose для запуска микросервисов. 
+
+Реализация MVP:
+
+- Создан микросервис телеметрии (Python, ООП):
+  - [apps/telemetry_api/app.py](apps/telemetry_api/app.py)
+  - [apps/telemetry_api/Dockerfile](apps/telemetry_api/Dockerfile)
+  - Основные endpoint'ы:
+    - `GET /health`
+    - `GET /telemetry?location=...`
+    - `GET /telemetry/{sensorId}`
+    - `GET /telemetry/{sensorId}/history`
+
+- Создан микросервис управления устройствами (Node.js, ООП):
+  - [apps/device_control_api/server.js](apps/device_control_api/server.js)
+  - [apps/device_control_api/Dockerfile](apps/device_control_api/Dockerfile)
+  - Основные endpoint'ы:
+    - `GET /health`
+    - `GET /devices/{deviceId}/state`
+    - `POST /devices/{deviceId}/commands`
+
+- Монолит интегрирован с новыми микросервисами:
+  - [apps/smart_home/main.go](apps/smart_home/main.go)
+  - [apps/smart_home/handlers/sensors.go](apps/smart_home/handlers/sensors.go)
+  - [apps/smart_home/services/temperature_service.go](apps/smart_home/services/temperature_service.go)
+  - [apps/smart_home/services/device_control_service.go](apps/smart_home/services/device_control_service.go)
+  - Изменения:
+    - запрос температуры в монолите идёт через `telemetry-api`;
+    - статус устройств в монолите читается из `device-control-api`.
+
+- Docker Compose расширен для запуска всего MVP-ландшафта:
+  - [apps/docker-compose.yml](apps/docker-compose.yml)
+  - Добавлены сервисы:
+    - `telemetry-api` (порт контейнера `8090`, внешний `${TELEMETRY_API_PORT:-8090}`)
+    - `device-control-api` (порт контейнера `8091`, внешний `${DEVICE_CONTROL_API_PORT:-8091}`)
+  - Монолит получает адреса через env:
+    - `TELEMETRY_API_URL=http://telemetry-api:8090`
+    - `DEVICE_CONTROL_API_URL=http://device-control-api:8091`

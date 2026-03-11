@@ -1,0 +1,37 @@
+@startuml
+
+title Code-Level Sequence - Device Command Execution
+
+autonumber
+actor User as user
+participant "Web App" as web
+participant "API Gateway" as gw
+participant "Device Control API" as controlApi
+participant "CommandService" as commandSvc
+database "Control DB" as controlDb
+queue "Event Bus" as bus
+participant "Partner Integration" as integration
+participant "Device" as device
+
+user -> web: Toggle device (e.g. heater ON)
+web -> gw: POST /commands
+
+gw -> controlApi: Forward request
+controlApi -> commandSvc: createCommand(command)
+commandSvc -> controlDb: INSERT command(status=PENDING)
+commandSvc -> bus: publish CommandRequested
+
+bus -> integration: CommandRequested
+integration -> device: send command
+
+device --> integration: ack(status=EXECUTED)
+integration -> bus: publish CommandExecuted
+
+bus -> commandSvc: CommandExecuted
+commandSvc -> controlDb: UPDATE command(status=EXECUTED)
+controlApi --> gw: Accepted
+
+gw --> web: command accepted + trackingId
+web --> user: show command status
+
+@enduml

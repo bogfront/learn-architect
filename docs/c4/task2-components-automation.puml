@@ -1,0 +1,30 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_LEFT_RIGHT()
+
+title Automation Service - C4 Component Diagram
+
+Container_Boundary(automationSvc, "Automation Service") {
+  Component(scenarioApi, "Scenario API", "REST Controller", "CRUD сценариев и правил")
+  Component(ruleEngine, "Rule Engine", "Domain Service", "Вычисляет правила по входным событиям")
+  Component(triggerConsumer, "Event Consumer", "Messaging", "Получает telemetry/command/device события")
+  Component(actionDispatcher, "Action Dispatcher", "Application Service", "Формирует команду в Device Control")
+  Component(scenarioRepo, "Scenario Repository", "Persistence", "Сохраняет сценарии и триггеры")
+}
+
+Container_Ext(apiGateway, "API Gateway", "Маршрутизирует запросы клиентов")
+Container_Ext(controlSvc, "Device Control Service", "Исполняет команды")
+Container_Ext(queue, "Event Bus", "Kafka/RabbitMQ")
+ContainerDb_Ext(automationDb, "Automation DB", "PostgreSQL")
+
+Rel(apiGateway, scenarioApi, "Scenario CRUD", "REST")
+Rel(scenarioApi, scenarioRepo, "R/W scenarios")
+Rel(scenarioRepo, automationDb, "R/W", "SQL")
+Rel(queue, triggerConsumer, "TelemetryReceived/DeviceStatusChanged", "Kafka")
+Rel(triggerConsumer, ruleEngine, "Evaluate")
+Rel(ruleEngine, scenarioRepo, "Load active rules")
+Rel(ruleEngine, actionDispatcher, "Create action")
+Rel(actionDispatcher, controlSvc, "POST /commands", "REST/Async")
+
+@enduml

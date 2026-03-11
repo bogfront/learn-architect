@@ -1,0 +1,192 @@
+asyncapi: 2.6.0
+info:
+  title: WarmHouse Event Contracts
+  version: 1.0.0
+  description: Асинхронные события взаимодействия микросервисов экосистемы WarmHouse.
+
+defaultContentType: application/json
+
+servers:
+  broker:
+    url: kafka.warmhouse.local:9092
+    protocol: kafka
+    description: Event bus
+
+channels:
+  telemetry.received:
+    publish:
+      summary: Публикация новой телеметрии
+      operationId: publishTelemetryReceived
+      message:
+        $ref: '#/components/messages/TelemetryReceived'
+
+  device.command.requested:
+    subscribe:
+      summary: Подписка integration-сервиса на команды управления
+      operationId: consumeCommandRequested
+      message:
+        $ref: '#/components/messages/CommandRequested'
+
+  device.command.executed:
+    publish:
+      summary: Публикация результата исполнения команды
+      operationId: publishCommandExecuted
+      message:
+        $ref: '#/components/messages/CommandExecuted'
+
+  scenario.triggered:
+    publish:
+      summary: Событие сработавшего сценария
+      operationId: publishScenarioTriggered
+      message:
+        $ref: '#/components/messages/ScenarioTriggered'
+
+components:
+  messages:
+    TelemetryReceived:
+      name: TelemetryReceived
+      title: Telemetry received event
+      payload:
+        $ref: '#/components/schemas/TelemetryReceivedPayload'
+      examples:
+        - payload:
+            eventId: "9a77e2d0-46af-40c9-85f6-d3ff2ecf5b80"
+            occurredAt: "2026-03-10T18:30:00Z"
+            houseId: "e76f60a3-b298-4dcf-9e88-8f5df1f36df6"
+            deviceId: "b58fc4a8-6419-4f78-b797-22cc0f2cd2df"
+            metric: "temperature"
+            value: 18.3
+            unit: "C"
+
+    CommandRequested:
+      name: CommandRequested
+      title: Device command requested event
+      payload:
+        $ref: '#/components/schemas/CommandRequestedPayload'
+      examples:
+        - payload:
+            eventId: "9d44009e-d9fc-4fca-9f65-1e8f768d3e79"
+            occurredAt: "2026-03-10T18:41:12Z"
+            commandId: "eaf4b4f5-fbd0-4f4c-b82f-9b2f19f26765"
+            deviceId: "b58fc4a8-6419-4f78-b797-22cc0f2cd2df"
+            commandType: "TURN_ON"
+            payload:
+              target: "heater"
+
+    CommandExecuted:
+      name: CommandExecuted
+      title: Device command execution result event
+      payload:
+        $ref: '#/components/schemas/CommandExecutedPayload'
+      examples:
+        - payload:
+            eventId: "5d1f44ad-0de4-4eb0-80fe-adf3173b0478"
+            occurredAt: "2026-03-10T18:41:15Z"
+            commandId: "eaf4b4f5-fbd0-4f4c-b82f-9b2f19f26765"
+            deviceId: "b58fc4a8-6419-4f78-b797-22cc0f2cd2df"
+            status: "EXECUTED"
+            details: "Ack from vendor relay"
+
+    ScenarioTriggered:
+      name: ScenarioTriggered
+      title: Scenario triggered event
+      payload:
+        $ref: '#/components/schemas/ScenarioTriggeredPayload'
+      examples:
+        - payload:
+            eventId: "71b67e7d-07be-4d3b-a15f-bcaebde7db13"
+            occurredAt: "2026-03-10T18:31:00Z"
+            scenarioId: "e3d6077a-4f97-4662-af89-4c290b44ab65"
+            houseId: "e76f60a3-b298-4dcf-9e88-8f5df1f36df6"
+            trigger: "temperature < 19"
+            actionCount: 1
+
+  schemas:
+    TelemetryReceivedPayload:
+      type: object
+      required: [eventId, occurredAt, houseId, deviceId, metric, value, unit]
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        occurredAt:
+          type: string
+          format: date-time
+        houseId:
+          type: string
+          format: uuid
+        deviceId:
+          type: string
+          format: uuid
+        metric:
+          type: string
+        value:
+          type: number
+          format: double
+        unit:
+          type: string
+
+    CommandRequestedPayload:
+      type: object
+      required: [eventId, occurredAt, commandId, deviceId, commandType]
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        occurredAt:
+          type: string
+          format: date-time
+        commandId:
+          type: string
+          format: uuid
+        deviceId:
+          type: string
+          format: uuid
+        commandType:
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+
+    CommandExecutedPayload:
+      type: object
+      required: [eventId, occurredAt, commandId, deviceId, status]
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        occurredAt:
+          type: string
+          format: date-time
+        commandId:
+          type: string
+          format: uuid
+        deviceId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [EXECUTED, FAILED, TIMEOUT]
+        details:
+          type: string
+
+    ScenarioTriggeredPayload:
+      type: object
+      required: [eventId, occurredAt, scenarioId, houseId, trigger, actionCount]
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        occurredAt:
+          type: string
+          format: date-time
+        scenarioId:
+          type: string
+          format: uuid
+        houseId:
+          type: string
+          format: uuid
+        trigger:
+          type: string
+        actionCount:
+          type: integer

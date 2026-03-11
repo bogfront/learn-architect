@@ -1,0 +1,379 @@
+openapi: 3.0.3
+info:
+  title: WarmHouse Microservices REST API
+  version: 1.0.0
+  description: |
+    Синхронные контракты для MVP экосистемы умного дома.
+servers:
+  - url: https://api.warmhouse.local
+    description: API Gateway
+
+tags:
+  - name: Registry
+  - name: DeviceControl
+  - name: Telemetry
+  - name: Automation
+
+paths:
+  /v1/houses/{houseId}/devices:
+    get:
+      tags: [Registry]
+      summary: Получить список устройств в доме
+      parameters:
+        - $ref: '#/components/parameters/HouseId'
+      responses:
+        '200':
+          description: Список устройств
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Device'
+              examples:
+                success:
+                  value:
+                    items:
+                      - id: "b58fc4a8-6419-4f78-b797-22cc0f2cd2df"
+                        houseId: "e76f60a3-b298-4dcf-9e88-8f5df1f36df6"
+                        typeCode: "HEATER_RELAY"
+                        room: "Living Room"
+                        serialNumber: "HTR-001-9988"
+                        status: "ONLINE"
+                      - id: "a169b1cc-26ec-4384-9dca-66d62f0dfce8"
+                        houseId: "e76f60a3-b298-4dcf-9e88-8f5df1f36df6"
+                        typeCode: "LIGHT_SWITCH"
+                        room: "Kitchen"
+                        serialNumber: "LGT-878-1002"
+                        status: "OFFLINE"
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/devices/{deviceId}:
+    get:
+      tags: [Registry]
+      summary: Получить информацию об устройстве
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      responses:
+        '200':
+          description: Карточка устройства
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+              examples:
+                success:
+                  value:
+                    id: "b58fc4a8-6419-4f78-b797-22cc0f2cd2df"
+                    houseId: "e76f60a3-b298-4dcf-9e88-8f5df1f36df6"
+                    typeCode: "HEATER_RELAY"
+                    room: "Living Room"
+                    serialNumber: "HTR-001-9988"
+                    status: "ONLINE"
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/devices/{deviceId}/commands:
+    post:
+      tags: [DeviceControl]
+      summary: Отправить команду устройству
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommandRequest'
+            examples:
+              turnHeaterOn:
+                value:
+                  commandType: "TURN_ON"
+                  payload:
+                    target: "heater"
+      responses:
+        '202':
+          description: Команда принята в обработку
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandAccepted'
+              examples:
+                accepted:
+                  value:
+                    commandId: "eaf4b4f5-fbd0-4f4c-b82f-9b2f19f26765"
+                    deviceId: "b58fc4a8-6419-4f78-b797-22cc0f2cd2df"
+                    status: "PENDING"
+                    requestedAt: "2026-03-10T18:41:12Z"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/devices/{deviceId}/telemetry:
+    get:
+      tags: [Telemetry]
+      summary: Получить телеметрию устройства за период
+      parameters:
+        - $ref: '#/components/parameters/DeviceId'
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: metric
+          in: query
+          required: false
+          schema:
+            type: string
+            example: temperature
+      responses:
+        '200':
+          description: Список измерений
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TelemetryRecord'
+              examples:
+                success:
+                  value:
+                    items:
+                      - metric: "temperature"
+                        value: 22.4
+                        unit: "C"
+                        capturedAt: "2026-03-10T18:30:00Z"
+                      - metric: "temperature"
+                        value: 22.8
+                        unit: "C"
+                        capturedAt: "2026-03-10T18:35:00Z"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/scenarios:
+    post:
+      tags: [Automation]
+      summary: Создать сценарий автоматизации
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateScenarioRequest'
+            examples:
+              heaterRule:
+                value:
+                  houseId: "e76f60a3-b298-4dcf-9e88-8f5df1f36df6"
+                  name: "Heat on low temperature"
+                  trigger:
+                    sourceType: "telemetry"
+                    conditionExpr: "temperature < 19"
+                  actions:
+                    - targetDeviceId: "b58fc4a8-6419-4f78-b797-22cc0f2cd2df"
+                      commandType: "TURN_ON"
+                      payload:
+                        target: "heater"
+      responses:
+        '201':
+          description: Сценарий создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Scenario'
+              examples:
+                created:
+                  value:
+                    id: "e3d6077a-4f97-4662-af89-4c290b44ab65"
+                    houseId: "e76f60a3-b298-4dcf-9e88-8f5df1f36df6"
+                    name: "Heat on low temperature"
+                    isActive: true
+                    createdAt: "2026-03-10T18:42:00Z"
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+components:
+  parameters:
+    HouseId:
+      name: houseId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DeviceId:
+      name: deviceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    NotFound:
+      description: Ресурс не найден
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            notFound:
+              value:
+                code: "NOT_FOUND"
+                message: "Resource not found"
+    BadRequest:
+      description: Некорректный запрос
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            badRequest:
+              value:
+                code: "BAD_REQUEST"
+                message: "Validation error"
+
+  schemas:
+    Device:
+      type: object
+      required: [id, houseId, typeCode, serialNumber, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        houseId:
+          type: string
+          format: uuid
+        typeCode:
+          type: string
+          example: HEATER_RELAY
+        room:
+          type: string
+          example: Living Room
+        serialNumber:
+          type: string
+        status:
+          type: string
+          enum: [ONLINE, OFFLINE, ON, OFF, ERROR]
+
+    CommandRequest:
+      type: object
+      required: [commandType]
+      properties:
+        commandType:
+          type: string
+          example: TURN_ON
+        payload:
+          type: object
+          additionalProperties: true
+
+    CommandAccepted:
+      type: object
+      required: [commandId, deviceId, status, requestedAt]
+      properties:
+        commandId:
+          type: string
+          format: uuid
+        deviceId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [PENDING, EXECUTED, FAILED]
+        requestedAt:
+          type: string
+          format: date-time
+
+    TelemetryRecord:
+      type: object
+      required: [metric, value, unit, capturedAt]
+      properties:
+        metric:
+          type: string
+          example: temperature
+        value:
+          type: number
+          format: double
+        unit:
+          type: string
+          example: C
+        capturedAt:
+          type: string
+          format: date-time
+
+    CreateScenarioRequest:
+      type: object
+      required: [houseId, name, trigger, actions]
+      properties:
+        houseId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        trigger:
+          type: object
+          required: [sourceType, conditionExpr]
+          properties:
+            sourceType:
+              type: string
+              enum: [telemetry, device_status, schedule]
+            conditionExpr:
+              type: string
+        actions:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [targetDeviceId, commandType]
+            properties:
+              targetDeviceId:
+                type: string
+                format: uuid
+              commandType:
+                type: string
+              payload:
+                type: object
+                additionalProperties: true
+
+    Scenario:
+      type: object
+      required: [id, houseId, name, isActive, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        houseId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        isActive:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+
+    ErrorResponse:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string

@@ -1,0 +1,36 @@
+@startuml
+!includeurl https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_LEFT_RIGHT()
+
+title Partner Integration Service - C4 Component Diagram
+
+Container_Boundary(integrationSvc, "Partner Integration Service") {
+  Component(protocolGateway, "Protocol Gateway", "HTTP Adapter", "Точка входа для протоколов устройств")
+  Component(vendorAcl, "Vendor ACL Mapper", "Anti-Corruption Layer", "Преобразует доменную модель в модель вендора")
+  Component(commandConsumer, "Command Consumer", "Messaging", "Получает команды от Device Control")
+  Component(telemetryPublisher, "Telemetry Publisher", "Messaging/REST", "Публикует телеметрию и статусы")
+  Component(provisioningAdapter, "Provisioning Adapter", "Integration Component", "Регистрация и привязка устройств")
+  Component(integrationRepo, "Integration Repository", "Persistence", "Конфигурации интеграций и маппинги")
+}
+
+Container_Ext(controlSvc, "Device Control Service", "Источник команд")
+Container_Ext(telemetrySvc, "Telemetry Service", "Приём нормализованной телеметрии")
+Container_Ext(registrySvc, "Home & Device Registry Service", "Привязка устройств")
+Container_Ext(queue, "Event Bus", "Kafka/RabbitMQ")
+System_Ext(partnerCloud, "Платформы партнёров", "Внешние API вендоров")
+System_Ext(devices, "Устройства в доме", "Сенсоры/реле/камеры")
+ContainerDb_Ext(integrationDb, "Integration DB", "PostgreSQL")
+
+Rel(queue, commandConsumer, "CommandRequested", "AMQP/Kafka")
+Rel(commandConsumer, vendorAcl, "Map to vendor contract")
+Rel(vendorAcl, protocolGateway, "Send command")
+Rel(protocolGateway, devices, "HTTP")
+Rel(protocolGateway, partnerCloud, "Vendor API", "HTTPS")
+Rel(protocolGateway, telemetryPublisher, "Receive telemetry/status")
+Rel(telemetryPublisher, telemetrySvc, "Push telemetry", "REST")
+Rel(telemetryPublisher, queue, "DeviceStatusChanged", "AMQP/Kafka")
+Rel(provisioningAdapter, registrySvc, "Register/Bind device", "REST")
+Rel(integrationRepo, integrationDb, "R/W", "SQL")
+
+@enduml

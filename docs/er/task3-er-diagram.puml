@@ -1,0 +1,142 @@
+@startuml
+hide circle
+skinparam linetype ortho
+
+entity "User" as user {
+  *id : uuid <<PK>>
+  --
+  email : varchar
+  password_hash : varchar
+  full_name : varchar
+  status : varchar
+  created_at : timestamp
+}
+
+entity "House" as house {
+  *id : uuid <<PK>>
+  --
+  owner_user_id : uuid <<FK>>
+  name : varchar
+  address : varchar
+  timezone : varchar
+  created_at : timestamp
+}
+
+entity "UserHouseAccess" as access {
+  *user_id : uuid <<FK>>
+  *house_id : uuid <<FK>>
+  --
+  role : varchar
+  granted_at : timestamp
+}
+
+entity "Module" as module {
+  *id : uuid <<PK>>
+  --
+  code : varchar
+  name : varchar
+  description : text
+}
+
+entity "HouseModule" as house_module {
+  *house_id : uuid <<FK>>
+  *module_id : uuid <<FK>>
+  --
+  enabled : boolean
+  enabled_at : timestamp
+}
+
+entity "DeviceType" as device_type {
+  *id : uuid <<PK>>
+  --
+  module_id : uuid <<FK>>
+  vendor : varchar
+  model : varchar
+  protocol : varchar
+  capabilities : jsonb
+}
+
+entity "Device" as device {
+  *id : uuid <<PK>>
+  --
+  type_id : uuid <<FK>>
+  house_id : uuid <<FK>>
+  room : varchar
+  serial_number : varchar
+  external_ref : varchar
+  status : varchar
+  installed_at : timestamp
+}
+
+entity "DeviceCommand" as command {
+  *id : uuid <<PK>>
+  --
+  device_id : uuid <<FK>>
+  requested_by : uuid <<FK>>
+  command_type : varchar
+  payload : jsonb
+  status : varchar
+  requested_at : timestamp
+  executed_at : timestamp
+}
+
+entity "TelemetryData" as telemetry {
+  *id : uuid <<PK>>
+  --
+  device_id : uuid <<FK>>
+  metric : varchar
+  value : decimal
+  unit : varchar
+  captured_at : timestamp
+}
+
+entity "Scenario" as scenario {
+  *id : uuid <<PK>>
+  --
+  house_id : uuid <<FK>>
+  name : varchar
+  is_active : boolean
+  created_by : uuid <<FK>>
+  created_at : timestamp
+}
+
+entity "ScenarioTrigger" as trigger {
+  *id : uuid <<PK>>
+  --
+  scenario_id : uuid <<FK>>
+  source_type : varchar
+  condition_expr : text
+}
+
+entity "ScenarioAction" as action {
+  *id : uuid <<PK>>
+  --
+  scenario_id : uuid <<FK>>
+  target_device_id : uuid <<FK>>
+  command_type : varchar
+  payload : jsonb
+  order_no : int
+}
+
+user ||--o{ house : "owns"
+user ||--o{ access : "has access"
+house ||--o{ access : "shared with"
+
+house ||--o{ house_module : "enables"
+module ||--o{ house_module : "available in"
+
+module ||--o{ device_type : "defines"
+device_type ||--o{ device : "typed as"
+house ||--o{ device : "contains"
+
+device ||--o{ telemetry : "emits"
+device ||--o{ command : "receives"
+user ||--o{ command : "requests"
+
+house ||--o{ scenario : "has"
+user ||--o{ scenario : "creates"
+scenario ||--o{ trigger : "contains"
+scenario ||--o{ action : "contains"
+device ||--o{ action : "targets"
+
+@enduml
